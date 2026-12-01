@@ -860,24 +860,35 @@ function saveBudgets(userId, budgets) {
   setCachedBudgets(userId, state.budgets);
 }
 
-function calculateBudgetStatus(transactions, budgets, referenceDate) {
-  const ref = referenceDate || todayISO();
+function calculateBudgetStatus(transactions, budgets, referenceOrOptions) {
+  const options = typeof referenceOrOptions === 'string'
+    ? { referenceDate: referenceOrOptions }
+    : (referenceOrOptions || {});
+
+  const ref = options.referenceDate || todayISO();
   const currentMonthKey = ref.slice(0, 7); // e.g. "2026-11"
   const [year, month] = currentMonthKey.split('-').map(Number);
   const monthName = monthFormatter.format(new Date(year, month - 1, 1));
 
-  // Filter transaksi bulan ini khusus pengeluaran (pemasukan tidak memiliki kategori anggaran)
-  const monthExpenses = transactions.filter((t) => t.type === 'expense' && String(t.date || '').startsWith(currentMonthKey));
+  // Filter transaksi khusus pengeluaran; jika filter rentang tanggal aktif, gunakan seluruh transaksi hasil filter
+  const scopedExpenses = (transactions || []).filter((t) => {
+    if (t.type !== 'expense') return false;
+    if (options.useAllProvidedDates) return true;
+    return String(t.date || '').startsWith(currentMonthKey);
+  });
 
   const spentByCategory = new Map();
-  monthExpenses.forEach((t) => {
+  scopedExpenses.forEach((t) => {
     let cat = t.category || 'Lainnya';
     if (cat === '-' || cat === 'Pendapatan') cat = 'Lainnya';
     spentByCategory.set(cat, (spentByCategory.get(cat) || 0) + Math.trunc(Number(t.amount) || 0));
   });
 
+  const filterCategory = options.filterCategory ? String(options.filterCategory) : '';
   const categoriesWithBudget = Object.keys(budgets || {}).filter((cat) => {
-    return cat && cat !== '-' && cat !== 'Pendapatan' && Number(budgets[cat]) >= 0;
+    if (!cat || cat === '-' || cat === 'Pendapatan' || Number(budgets[cat]) < 0) return false;
+    if (filterCategory && cat !== filterCategory) return false;
+    return true;
   });
 
   let totalBudget = 0;
@@ -891,7 +902,7 @@ function calculateBudgetStatus(transactions, budgets, referenceDate) {
     const percent = budget > 0 ? Math.round((spent / budget) * 100) : (spent > 0 ? 100 : 0);
 
     let status = 'unfulfilled';
-    let statusText = 'Perlu Dilunasi (0%)';
+    let statusText = '0%';
 
     if (budget === 0) {
       status = 'flexible';
@@ -904,7 +915,7 @@ function calculateBudgetStatus(transactions, budgets, referenceDate) {
       statusText = 'Sebagian (' + percent + '%)';
     } else {
       status = 'unfulfilled';
-      statusText = 'Perlu Dilunasi (0%)';
+      statusText = '0%';
     }
 
     if (budget > 0) {
@@ -946,22 +957,65 @@ function calculateBudgetStatus(transactions, budgets, referenceDate) {
   };
 }
 
+function getBudgetPeriodLabel(filters, status) {
+  const { from, to, category } = filters || {};
+  let baseLabel = `Bulan: ${status.monthName}`;
+
+  if (from && to && from > to) {
+    baseLabel = 'Rentang tanggal tidak valid';
+  } else if (from || to) {
+    let isFullSingleMonth = false;
+    if (from && to && from.slice(0, 7) === to.slice(0, 7) && from.endsWith('-01')) {
+      const [y, m] = from.split('-').map(Number);
+      const lastDay = formatDateISO(new Date(y, m, 0));
+      if (to === lastDay) {
+        isFullSingleMonth = true;
+        baseLabel = `Bulan: ${monthFormatter.format(new Date(y, m - 1, 1))}`;
+      }
+    }
+
+    if (!isFullSingleMonth) {
+      if (from && to) {
+        baseLabel = `Periode: ${formatDate(from)} – ${formatDate(to)}`;
+      } else if (from) {
+        baseLabel = `Sejak ${formatDate(from)}`;
+      } else {
+        baseLabel = `Hingga ${formatDate(to)}`;
+      }
+    }
+  }
+
+  return category ? `${baseLabel} · Kategori: ${category}` : baseLabel;
+}
+
 function renderBudgets() {
   const container = $('budget-content');
   container.replaceChildren();
 
   if (!state.session || !state.session.user) return;
   const budgets = getBudgets(state.session.user.id);
-  const status = calculateBudgetStatus(state.transactions, budgets);
+  const filters = state.filters || {};
+  const hasDateFilter = Boolean(filters.from || filters.to);
+  const sourceTransactions = hasActiveFilters() ? visibleTransactions() : state.transactions;
+  const status = calculateBudgetStatus(sourceTransactions, budgets, {
+    useAllProvidedDates: hasDateFilter,
+    filterCategory: filters.category || '',
+  });
 
-  $('budget-month-desc').textContent = `Bulan: ${status.monthName}`;
+  $('budget-month-desc').textContent = getBudgetPeriodLabel(filters, status);
 
   if (!status.items.length) {
     const empty = createElement('div', 'budget-empty');
+    const emptyTitle = filters.category
+      ? `Tidak ada target anggaran untuk kategori "${filters.category}".`
+      : 'Belum ada target anggaran bulanan yang ditentukan.';
+    const emptyDesc = filters.category
+      ? 'Atur target untuk kategori ini atau pilih "Semua kategori" pada filter.'
+      : 'Buat target pengeluaran per kategori untuk memantau realisasi anggaran bulanan Anda.';
     empty.append(
       createSvgIcon('target', 'icon icon-lg'),
-      createElement('p', null, 'Belum ada target pemenuhan bulanan yang ditentukan.'),
-      createElement('p', 'field-description', 'Buat target pengeluaran atau cicilan per kategori untuk memastikan kewajiban bulanan Anda terpenuhi.'),
+      createElement('p', null, emptyTitle),
+      createElement('p', 'field-description', emptyDesc),
       (() => {
         const btn = createElement('button', 'btn btn-outline btn-sm', 'Atur Target Sekarang');
         btn.type = 'button';
@@ -978,12 +1032,12 @@ function renderBudgets() {
   const summaryMeta = createElement('div', 'budget-summary-meta');
   if (status.totalBudget > 0) {
     summaryMeta.append(
-      createElement('span', null, `Pemenuhan Kewajiban: ${status.overallPercent}%`),
+      createElement('span', null, `Realisasi Anggaran: ${status.overallPercent}%`),
       createElement('span', null, `${formatRupiah(status.totalFulfilled)} / ${formatRupiah(status.totalBudget)}`)
     );
   } else {
     summaryMeta.append(
-      createElement('span', null, 'Target Pemenuhan & Anggaran'),
+      createElement('span', null, 'Target & Anggaran'),
       createElement('span', null, `${status.items.length} kategori aktif`)
     );
   }
@@ -1015,9 +1069,11 @@ function renderBudgets() {
     const details = createElement('div', 'budget-card-details');
     if (item.budget > 0) {
       details.append(
-        createElement('span', null, `${formatRupiah(item.spent)} dari ${formatRupiah(item.budget)}`),
-        createElement('span', null, item.remaining > 0 ? `Kurang: ${formatRupiah(item.remaining)}` : 'Terpenuhi 100%')
+        createElement('span', null, `${formatRupiah(item.spent)} dari ${formatRupiah(item.budget)}`)
       );
+      if (item.remaining <= 0) {
+        details.append(createElement('span', null, 'Terpenuhi 100%'));
+      }
     } else {
       details.append(
         createElement('span', null, item.spent > 0 ? `Terpakai: ${formatRupiah(item.spent)}` : 'Belum ada pengeluaran'),
@@ -1118,7 +1174,7 @@ async function handleBudgetSubmit(event) {
   if (navigator.onLine) {
     try {
       await api('saveBudgets', { token: state.session.token, budgets: newBudgets });
-      showToast('Target pemenuhan berhasil disimpan.', 'success');
+      showToast('Target anggaran berhasil disimpan.', 'success');
     } catch (err) {
       if (isSessionExpiredError(err)) {
         expireSession();
@@ -2043,7 +2099,18 @@ function applyFilterPreset(preset) {
   handleFilterChange();
 }
 
-function handleFilterChange() {
+function handleFilterChange(event) {
+  const isManualDateEdit = Boolean(
+    event && event.target && (event.target.id === 'filter-from' || event.target.id === 'filter-to')
+  );
+  if (isManualDateEdit) {
+    state.filters.preset = 'custom';
+    document.querySelectorAll('.filter-preset-btn').forEach((btn) => {
+      btn.classList.remove('active', 'btn-secondary');
+      btn.classList.add('btn-outline');
+    });
+  }
+
   state.filters = {
     from: $('filter-from').value,
     to: $('filter-to').value,
@@ -2058,6 +2125,7 @@ function handleFilterChange() {
     : '';
 
   renderSummary();
+  renderBudgets();
   renderCharts();
   renderTransactions();
   renderScope();
@@ -2082,6 +2150,7 @@ function resetFilterControls() {
 function clearFilters() {
   resetFilterControls();
   renderSummary();
+  renderBudgets();
   renderCharts();
   renderTransactions();
   renderScope();
@@ -2534,6 +2603,14 @@ function runSelfTests() {
     state.transactions = prev;
     return res && res.field === $('txn-amount') && res.message.includes('Pengeluaran melebihi sisa saldo');
   })());
+
+  // Pengujian integrasi filter pada Target & Anggaran
+  const filteredRangeTxns = filterTransactions(budgetSampleTxns, { from: '2026-11-01', to: '2026-11-30', category: '' });
+  const filteredBudgetStatus = calculateBudgetStatus(filteredRangeTxns, sampleBudgets, { useAllProvidedDates: true, filterCategory: 'Makanan' });
+  check('filter kategori anggaran hanya tampilkan kategori terpilih', filteredBudgetStatus.items.length === 1 && filteredBudgetStatus.items[0].category === 'Makanan');
+  check('filter total anggaran mengikuti kategori terpilih', filteredBudgetStatus.totalBudget === 1000000);
+  check('label periode satu bulan penuh tampilkan nama bulan', getBudgetPeriodLabel({ from: '2026-11-01', to: '2026-11-30', category: '' }, filteredBudgetStatus).includes('November 2026'));
+  check('label periode rentang acak tampilkan Periode', getBudgetPeriodLabel({ from: '2026-10-15', to: '2026-11-15', category: 'Makanan' }, filteredBudgetStatus).includes('Periode:') && getBudgetPeriodLabel({ from: '2026-10-15', to: '2026-11-15', category: 'Makanan' }, filteredBudgetStatus).includes('Kategori: Makanan'));
 
   console.table(results);
   const failed = results.filter((result) => !result.pass);
