@@ -448,6 +448,8 @@ function switchAuthTab(targetTab) {
   $('login-panel').hidden = !isLogin;
   $('register-panel').hidden = isLogin;
 
+  triggerAnimationClass(isLogin ? $('login-panel') : $('register-panel'), 'panel-enter');
+
   hideLoginError();
   hideRegisterError();
 }
@@ -455,6 +457,7 @@ function switchAuthTab(targetTab) {
 function showLogin(message) {
   $('login-view').hidden = false;
   $('app-view').hidden = true;
+  triggerAnimationClass($('login-view'), 'view-enter');
   $('login-password').value = '';
   switchAuthTab('login');
   if (message) {
@@ -467,6 +470,7 @@ function showLogin(message) {
 function showApp() {
   $('login-view').hidden = true;
   $('app-view').hidden = false;
+  triggerAnimationClass($('app-view'), 'view-enter');
   $('current-user').textContent = state.session && state.session.user
     ? state.session.user.username
     : 'Keuangan Pribadi';
@@ -510,11 +514,11 @@ function expireSession() {
   resetFilterControls();
   state.editingId = null;
   state.deletingId = null;
-  closeDialog($('txn-dialog'));
-  closeDialog($('delete-dialog'));
-  closeDialog($('budget-dialog'));
-  closeDialog($('reset-password-dialog'));
-  closeDialog($('change-password-dialog'));
+  closeDialog($('txn-dialog'), true);
+  closeDialog($('delete-dialog'), true);
+  closeDialog($('budget-dialog'), true);
+  closeDialog($('reset-password-dialog'), true);
+  closeDialog($('change-password-dialog'), true);
   showLogin(CONFIG.SESSION_EXPIRED_MESSAGE);
 }
 
@@ -649,14 +653,52 @@ function renderAll() {
   renderScope();
 }
 
+function animateCurrencyValue(element, targetAmount) {
+  if (!element) return;
+  const target = Math.trunc(Number(targetAmount) || 0);
+  const prevRaw = element.dataset.rawAmount;
+  const start = prevRaw !== undefined ? Math.trunc(Number(prevRaw) || 0) : target;
+
+  if (element._animFrameId) {
+    cancelAnimationFrame(element._animFrameId);
+    element._animFrameId = null;
+  }
+
+  element.dataset.rawAmount = String(target);
+
+  if (prefersReducedMotion() || typeof requestAnimationFrame !== 'function' || start === target) {
+    element.textContent = formatRupiah(target);
+    return;
+  }
+
+  const duration = 280;
+  const startTime = performance.now();
+
+  const step = (now) => {
+    const progress = Math.min(1, (now - startTime) / duration);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    const current = Math.round(start + (target - start) * eased);
+    element.textContent = formatRupiah(current);
+    if (progress < 1) {
+      element._animFrameId = requestAnimationFrame(step);
+    } else {
+      element._animFrameId = null;
+      element.textContent = formatRupiah(target);
+      triggerAnimationClass(element, 'value-updated');
+    }
+  };
+
+  element._animFrameId = requestAnimationFrame(step);
+}
+
 function renderSummary() {
   const summary = summarizeTransactions(visibleTransactions());
 
-  $('summary-income').textContent = formatRupiah(summary.totalIncome);
-  $('summary-expense').textContent = formatRupiah(summary.totalExpenses);
+  animateCurrencyValue($('summary-income'), summary.totalIncome);
+  animateCurrencyValue($('summary-expense'), summary.totalExpenses);
 
   const net = $('summary-net');
-  net.textContent = formatRupiah(summary.net);
+  animateCurrencyValue(net, summary.net);
   net.classList.toggle('income-text', summary.net > 0);
   net.classList.toggle('expense-text', summary.net < 0);
 }
@@ -773,8 +815,9 @@ function renderTransactions() {
 
   if (isLoading) return;
 
-  list.forEach((txn) => {
+  list.forEach((txn, idx) => {
     const item = createElement('li', 'txn-item');
+    item.style.setProperty('--stagger', String(Math.min(idx, 10)));
 
     const main = createElement('div', 'txn-main');
     main.append(createElement('p', 'txn-description', txn.description || '(Tanpa deskripsi)'));
@@ -1005,7 +1048,7 @@ function renderBudgets() {
   $('budget-month-desc').textContent = getBudgetPeriodLabel(filters, status);
 
   if (!status.items.length) {
-    const empty = createElement('div', 'budget-empty');
+    const empty = createElement('div', 'budget-empty panel-enter');
     const emptyTitle = filters.category
       ? `Tidak ada target anggaran untuk kategori "${filters.category}".`
       : 'Belum ada target anggaran bulanan yang ditentukan.';
@@ -1027,8 +1070,10 @@ function renderBudgets() {
     return;
   }
 
+  const animatedBars = [];
+
   // Summary box
-  const summaryBox = createElement('div', 'budget-summary-box');
+  const summaryBox = createElement('div', 'budget-summary-box panel-enter');
   const summaryMeta = createElement('div', 'budget-summary-meta');
   if (status.totalBudget > 0) {
     summaryMeta.append(
@@ -1044,7 +1089,9 @@ function renderBudgets() {
 
   const progress = createElement('div', 'progress');
   const progressBar = createElement('div', `progress-bar budget-bar-${status.overallStatus}`);
-  progressBar.style.width = Math.min(100, Math.max(2, status.overallPercent)) + '%';
+  const overallTargetWidth = status.overallPercent > 0 ? Math.min(100, Math.max(2, status.overallPercent)) + '%' : '0%';
+  progressBar.style.width = prefersReducedMotion() ? overallTargetWidth : '0%';
+  animatedBars.push({ bar: progressBar, width: overallTargetWidth });
   progress.append(progressBar);
 
   summaryBox.append(summaryMeta, progress);
@@ -1052,8 +1099,9 @@ function renderBudgets() {
 
   // Grid of budget cards
   const grid = createElement('div', 'budget-grid');
-  status.items.forEach((item) => {
+  status.items.forEach((item, idx) => {
     const card = createElement('div', 'budget-card');
+    card.style.setProperty('--stagger', String(Math.min(idx, 8)));
 
     const head = createElement('div', 'budget-card-head');
     head.append(createElement('span', 'budget-card-title', item.category));
@@ -1063,7 +1111,9 @@ function renderBudgets() {
 
     const itemProgress = createElement('div', 'progress');
     const itemBar = createElement('div', `progress-bar budget-bar-${item.status}`);
-    itemBar.style.width = Math.min(100, Math.max(2, item.percent)) + '%';
+    const itemTargetWidth = item.percent > 0 ? Math.min(100, Math.max(2, item.percent)) + '%' : '0%';
+    itemBar.style.width = prefersReducedMotion() ? itemTargetWidth : '0%';
+    animatedBars.push({ bar: itemBar, width: itemTargetWidth });
     itemProgress.append(itemBar);
 
     const details = createElement('div', 'budget-card-details');
@@ -1086,6 +1136,16 @@ function renderBudgets() {
   });
 
   container.append(grid);
+
+  if (!prefersReducedMotion() && typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        animatedBars.forEach(({ bar, width }) => {
+          bar.style.width = width;
+        });
+      });
+    });
+  }
 }
 
 function openBudgetDialog() {
@@ -1140,7 +1200,14 @@ function createBudgetRow(categoryName = '', amountVal = '') {
   removeBtn.type = 'button';
   removeBtn.setAttribute('aria-label', 'Hapus baris');
   removeBtn.append(createSvgIcon('close'));
-  removeBtn.addEventListener('click', () => row.remove());
+  removeBtn.addEventListener('click', () => {
+    if (prefersReducedMotion()) {
+      row.remove();
+      return;
+    }
+    row.classList.add('is-leaving');
+    setTimeout(() => row.remove(), 150);
+  });
 
   row.append(catInput, amtInput, removeBtn);
   return row;
@@ -1195,11 +1262,13 @@ function renderCharts() {
   const container = $('chart-content');
   container.replaceChildren();
 
+  const wrapper = createElement('div', 'chart-container');
   if (state.activeChartTab === 'donut') {
-    renderExpenseDonutChart(container);
+    renderExpenseDonutChart(wrapper);
   } else {
-    renderMonthlyTrendChart(container);
+    renderMonthlyTrendChart(wrapper);
   }
+  container.append(wrapper);
 }
 
 function renderMonthlyTrendChart(container) {
@@ -1297,6 +1366,7 @@ function renderMonthlyTrendChart(container) {
     incBar.setAttribute('rx', '3');
     incBar.setAttribute('fill', 'var(--income)');
     incBar.setAttribute('class', 'chart-bar');
+    incBar.style.setProperty('--stagger', String(idx));
     const incTitle = document.createElementNS(SVG_NS, 'title');
     incTitle.textContent = `${m.label}: Masuk ${formatRupiah(m.income)}`;
     incBar.append(incTitle);
@@ -1313,6 +1383,7 @@ function renderMonthlyTrendChart(container) {
     expBar.setAttribute('rx', '3');
     expBar.setAttribute('fill', 'var(--expense)');
     expBar.setAttribute('class', 'chart-bar');
+    expBar.style.setProperty('--stagger', String(idx));
     const expTitle = document.createElementNS(SVG_NS, 'title');
     expTitle.textContent = `${m.label}: Keluar ${formatRupiah(m.expense)}`;
     expBar.append(expTitle);
@@ -1403,6 +1474,7 @@ function renderExpenseDonutChart(container) {
   svg.setAttribute('aria-label', 'Grafik lingkaran porsi pengeluaran per kategori');
 
   let accumulated = 0;
+  const sliceNodes = [];
 
   topCategories.forEach((cat, idx) => {
     const color = CHART_COLORS[idx % CHART_COLORS.length];
@@ -1418,12 +1490,15 @@ function renderExpenseDonutChart(container) {
     circle.setAttribute('stroke-dasharray', `${sliceLength} ${circumference}`);
     circle.setAttribute('stroke-dashoffset', String(-accumulated));
     circle.setAttribute('transform', `rotate(-90 ${size / 2} ${size / 2})`);
+    circle.setAttribute('class', 'donut-slice');
+    circle.style.setProperty('--stagger', String(idx));
 
     const title = document.createElementNS(SVG_NS, 'title');
     title.textContent = `${cat.name}: ${formatRupiah(cat.amount)} (${cat.percent}%)`;
     circle.append(title);
 
     svg.append(circle);
+    sliceNodes.push(circle);
     accumulated += sliceLength;
   });
 
@@ -1463,6 +1538,19 @@ function renderExpenseDonutChart(container) {
 
     const val = createElement('span', 'donut-legend-val', formatRupiah(cat.amount));
     row.append(info, val);
+
+    const slice = sliceNodes[idx];
+    if (slice) {
+      const toggleHighlight = (active) => {
+        slice.classList.toggle('is-highlighted', active);
+        row.classList.toggle('is-highlighted', active);
+      };
+      slice.addEventListener('mouseenter', () => toggleHighlight(true));
+      slice.addEventListener('mouseleave', () => toggleHighlight(false));
+      row.addEventListener('mouseenter', () => toggleHighlight(true));
+      row.addEventListener('mouseleave', () => toggleHighlight(false));
+    }
+
     legendList.append(row);
   });
 
@@ -1470,7 +1558,20 @@ function renderExpenseDonutChart(container) {
   container.append(layout);
 }
 
-/* ---------- DOM helpers ---------- */
+/* ---------- DOM & Animation helpers ---------- */
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function triggerAnimationClass(element, className) {
+  if (!element || prefersReducedMotion()) return;
+  element.classList.remove(className);
+  void element.offsetWidth;
+  element.classList.add(className);
+}
 
 function createElement(tag, className, text) {
   const node = document.createElement(tag);
@@ -1502,6 +1603,8 @@ function createIconButton(symbolId, label, action, id) {
 /* ---------- Dialogs ---------- */
 
 function openDialog(dialog) {
+  if (!dialog) return;
+  dialog.classList.remove('closing');
   if (dialog.open) return;
   if (typeof dialog.showModal === 'function') {
     dialog.showModal();
@@ -1510,13 +1613,31 @@ function openDialog(dialog) {
   }
 }
 
-function closeDialog(dialog) {
+function closeDialog(dialog, immediate = false) {
   if (!dialog || !dialog.open) return;
-  if (typeof dialog.close === 'function') {
-    dialog.close();
-  } else {
-    dialog.removeAttribute('open');
+  if (immediate || prefersReducedMotion() || typeof dialog.close !== 'function') {
+    dialog.classList.remove('closing');
+    if (typeof dialog.close === 'function') {
+      dialog.close();
+    } else {
+      dialog.removeAttribute('open');
+    }
+    return;
   }
+
+  if (dialog.classList.contains('closing')) return;
+  dialog.classList.add('closing');
+
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    dialog.classList.remove('closing');
+    if (dialog.open) dialog.close();
+  };
+
+  dialog.addEventListener('animationend', finish, { once: true });
+  setTimeout(finish, 180);
 }
 
 function resetTxnForm() {
@@ -1849,11 +1970,11 @@ function handleLogout() {
   resetFilterControls();
   state.editingId = null;
   state.deletingId = null;
-  closeDialog($('txn-dialog'));
-  closeDialog($('delete-dialog'));
-  closeDialog($('budget-dialog'));
-  closeDialog($('reset-password-dialog'));
-  closeDialog($('change-password-dialog'));
+  closeDialog($('txn-dialog'), true);
+  closeDialog($('delete-dialog'), true);
+  closeDialog($('budget-dialog'), true);
+  closeDialog($('reset-password-dialog'), true);
+  closeDialog($('change-password-dialog'), true);
   $('txn-list').replaceChildren();
   $('txn-empty').hidden = true;
   $('txn-count').textContent = '';
@@ -2167,8 +2288,13 @@ function showToast(message, variant) {
   $('toast-region').append(toast);
 
   setTimeout(() => {
-    toast.remove();
-  }, 4000);
+    if (prefersReducedMotion()) {
+      toast.remove();
+      return;
+    }
+    toast.classList.add('toast-leaving');
+    setTimeout(() => toast.remove(), 210);
+  }, 3800);
 }
 
 function setButtonBusy(button, busy, label) {

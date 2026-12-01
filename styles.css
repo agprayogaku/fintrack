@@ -167,7 +167,11 @@ button {
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .btn:disabled,
@@ -183,6 +187,8 @@ button {
 
 .btn-primary:hover:not(:disabled) {
   background: var(--primary-hover);
+  box-shadow: 0 4px 12px color-mix(in oklab, var(--primary) 26%, transparent);
+  transform: translateY(-1px);
 }
 
 .btn-outline {
@@ -573,9 +579,14 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 /* Theme toggle icon switcher */
+.theme-toggle-btn:hover .theme-icon-sun,
+.theme-toggle-btn:hover .theme-icon-moon {
+  transform: rotate(15deg) scale(1.08);
+}
+
 .theme-icon-sun,
 .theme-icon-moon {
-  transition: transform 150ms ease;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root:not([data-theme="dark"]) .theme-icon-sun {
@@ -670,6 +681,13 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 .summary-card {
   padding: 1rem 1.25rem;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.summary-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--border) 60%, var(--primary));
+  box-shadow: 0 6px 16px rgb(15 23 42 / 0.08);
 }
 
 .summary-label {
@@ -685,6 +703,11 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+  transition: color 200ms ease, transform 200ms ease;
+}
+
+.summary-value.value-updated {
+  animation: value-pop 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ---------- Filters ---------- */
@@ -712,6 +735,11 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   background: var(--primary);
   color: var(--primary-foreground);
   border-color: var(--primary);
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--primary) 24%, transparent);
+}
+
+.filter-preset-btn.active:hover:not(:disabled) {
+  background: var(--primary-hover);
 }
 
 .filter-grid {
@@ -787,10 +815,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 .progress-bar {
   height: 100%;
-  min-width: 2px;
+  min-width: 0;
   border-radius: inherit;
   background: var(--primary);
-  transition: width 220ms ease;
+  transition: width 480ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms ease;
 }
 
 /* ---------- Target Anggaran (Budgeting) ---------- */
@@ -843,11 +871,15 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: item-fade-up 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--stagger, 0) * 35ms);
 }
 
 .budget-card:hover {
-  border-color: color-mix(in oklab, var(--border) 60%, var(--primary));
+  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--border) 55%, var(--primary));
+  box-shadow: 0 6px 16px rgb(15 23 42 / 0.08);
 }
 
 .budget-card-head {
@@ -992,6 +1024,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+  animation: item-fade-up 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .chart-svg-wrap {
@@ -1095,12 +1128,42 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 .chart-bar {
-  transition: opacity 120ms ease, transform 120ms ease;
+  transition: opacity 150ms ease, filter 150ms ease;
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: bar-grow 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--stagger, 0) * 45ms);
   cursor: pointer;
 }
 
 .chart-bar:hover {
   opacity: 0.85;
+  filter: brightness(1.08);
+}
+
+.donut-slice {
+  transition: stroke-width 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease, filter 180ms ease;
+  cursor: pointer;
+  animation: fade-scale-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--stagger, 0) * 50ms);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.donut-slice:hover,
+.donut-slice.is-highlighted {
+  stroke-width: 31;
+  filter: brightness(1.08);
+}
+
+.donut-legend-row {
+  transition: background-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+
+.donut-legend-row:hover,
+.donut-legend-row.is-highlighted {
+  background: var(--accent);
+  transform: translateX(3px);
 }
 
 .chart-empty {
@@ -1131,11 +1194,15 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--card);
-  transition: background-color 120ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease;
+  animation: item-fade-up 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--stagger, 0) * 24ms);
 }
 
 .txn-item:hover {
   background: color-mix(in oklab, var(--accent) 55%, var(--card));
+  border-color: color-mix(in oklab, var(--border) 60%, var(--primary));
+  transform: translateX(2px);
 }
 
 .txn-main {
@@ -1233,10 +1300,19 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .dialog::backdrop {
   background: rgb(15 23 42 / 0.48);
   backdrop-filter: blur(3px);
+  animation: backdrop-in 180ms ease-out;
 }
 
 .dialog[open] {
-  animation: dialog-in 150ms ease-out;
+  animation: dialog-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dialog.closing {
+  animation: dialog-out 160ms ease-in forwards;
+}
+
+.dialog.closing::backdrop {
+  animation: backdrop-out 160ms ease-in forwards;
 }
 
 .dialog-form {
@@ -1295,8 +1371,71 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 @keyframes dialog-in {
-  from { opacity: 0; transform: translateY(0.5rem) scale(0.98); }
+  from { opacity: 0; transform: translateY(0.75rem) scale(0.96); }
   to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes dialog-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(0.5rem) scale(0.96); }
+}
+
+@keyframes backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes item-fade-up {
+  from { opacity: 0; transform: translateY(0.5rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-scale-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes bar-grow {
+  from { opacity: 0.2; transform: scaleY(0); }
+  to { opacity: 1; transform: scaleY(1); }
+}
+
+@keyframes value-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+
+@keyframes row-out {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(0.75rem); }
+}
+
+.view-enter {
+  animation: item-fade-up 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.panel-enter {
+  animation: item-fade-up 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.budget-row-item {
+  animation: item-fade-up 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.budget-row-item.is-leaving {
+  animation: row-out 150ms ease-in forwards;
+  pointer-events: none;
+}
+
+.alert:not([hidden]),
+.offline-banner:not([hidden]) {
+  animation: item-fade-up 180ms ease-out both;
 }
 
 /* ---------- Toasts ---------- */
@@ -1325,7 +1464,11 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   box-shadow: var(--shadow-pop);
   font-size: 0.875rem;
   pointer-events: auto;
-  animation: toast-in 160ms ease-out;
+  animation: toast-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.toast.toast-leaving {
+  animation: toast-out 200ms ease-in forwards;
 }
 
 .toast-success {
@@ -1349,8 +1492,13 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 @keyframes toast-in {
-  from { opacity: 0; transform: translateY(0.5rem); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateY(0.75rem) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes toast-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(0.5rem) scale(0.96); }
 }
 
 /* ---------- Responsive ---------- */
