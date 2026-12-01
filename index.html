@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>FinTrack — Keuangan Pribadi</title>
   <meta name="description" content="Pelacak keuangan pribadi dalam Rupiah. Catat pemasukan dan pengeluaran dengan aman.">
-  <meta name="theme-color" content="#0f766e">
+  <meta name="theme-color" content="#060919">
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -81,6 +81,22 @@
     <symbol id="i-key" viewBox="0 0 24 24">
       <path d="m21 2-2 2m-1.5 1.5L14 9l-2-2-4 4 2 2-3 3 1.5 1.5L7 19l2 2 1.5-1.5L9 18l3-3 2 2 4-4-2-2 3.5-3.5Z"/>
       <circle cx="7.5" cy="16.5" r="1.5"/>
+    </symbol>
+    <symbol id="i-home" viewBox="0 0 24 24">
+      <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1Z"/>
+    </symbol>
+    <symbol id="i-user" viewBox="0 0 24 24">
+      <circle cx="12" cy="8" r="4"/>
+      <path d="M4 20a8 8 0 0 1 16 0"/>
+    </symbol>
+    <symbol id="i-arrow-down-left" viewBox="0 0 24 24">
+      <path d="M17 7 7 17M17 17H7V7"/>
+    </symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24">
+      <path d="M7 17 17 7M7 7h10v10"/>
+    </symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24">
+      <path d="M5 12h14M13 6l6 6-6 6"/>
     </symbol>
   </svg>
 
@@ -225,64 +241,92 @@
         <button class="btn btn-outline btn-sm" id="retry-button" type="button">Coba lagi</button>
       </div>
 
-      <!-- Ringkasan Keuangan -->
-      <section class="summary-grid" aria-label="Ringkasan keuangan">
-        <article class="card summary-card">
-          <p class="summary-label">Total pemasukan</p>
-          <p class="summary-value income-text" id="summary-income">Rp 0</p>
+      <!-- Sapaan & Ringkasan Keuangan (Tab: Beranda) -->
+      <section class="home-hero-section" id="summary-section" data-tabs="home" aria-label="Ringkasan keuangan">
+        <div class="home-greeting">
+          <p class="home-greeting-sub">Selamat datang kembali,</p>
+          <h1 class="home-greeting-title" id="home-greeting-name">Halo!</h1>
+        </div>
+
+        <article class="hero-balance-card">
+          <div class="hero-balance-main">
+            <p class="hero-balance-label">Saldo bersih</p>
+            <p class="hero-balance-value" id="summary-net">Rp 0</p>
+          </div>
+          <button class="hero-action-btn" id="hero-add-btn" type="button" aria-label="Catat transaksi baru" title="Catat transaksi baru">
+            <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
+          </button>
         </article>
-        <article class="card summary-card">
-          <p class="summary-label">Total pengeluaran</p>
-          <p class="summary-value expense-text" id="summary-expense">Rp 0</p>
-        </article>
-        <article class="card summary-card">
-          <p class="summary-label">Saldo bersih</p>
-          <p class="summary-value" id="summary-net">Rp 0</p>
-        </article>
+
+        <div class="summary-subgrid">
+          <article class="card summary-card">
+            <div class="summary-card-head">
+              <span class="summary-icon summary-icon-income"><svg class="icon" aria-hidden="true"><use href="#i-arrow-down-left"></use></svg></span>
+              <p class="summary-label">Total pemasukan</p>
+            </div>
+            <p class="summary-value income-text" id="summary-income">Rp 0</p>
+          </article>
+          <article class="card summary-card">
+            <div class="summary-card-head">
+              <span class="summary-icon summary-icon-expense"><svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></span>
+              <p class="summary-label">Total pengeluaran</p>
+            </div>
+            <p class="summary-value expense-text" id="summary-expense">Rp 0</p>
+          </article>
+        </div>
       </section>
 
-      <!-- Target & Anggaran Bulanan -->
-      <section class="card" aria-labelledby="budget-heading" id="budget-section">
-        <div class="card-header budget-header">
+      <!-- Aksi Cepat (Tab: Beranda) -->
+      <section class="card" id="quick-actions-section" data-tabs="home" aria-labelledby="quick-actions-heading">
+        <div class="card-header">
           <div>
-            <h2 class="card-title" id="budget-heading">Target & Anggaran</h2>
-            <p class="card-description" id="budget-month-desc">Bulan ini</p>
+            <h2 class="card-title" id="quick-actions-heading">Aksi Cepat</h2>
+            <p class="card-description">Catat transaksi atau kelola anggaran dengan cepat</p>
           </div>
-          <button class="btn btn-outline btn-sm" id="manage-budget-btn" type="button">
-            <svg class="icon" aria-hidden="true"><use href="#i-target"></use></svg>
-            <span>Atur Target</span>
+        </div>
+        <div class="card-content quick-actions-grid">
+          <button class="quick-action-card" id="quick-add-income-btn" type="button">
+            <span class="quick-action-icon quick-icon-income"><svg class="icon" aria-hidden="true"><use href="#i-arrow-down-left"></use></svg></span>
+            <span class="quick-action-label">Catat Pemasukan</span>
+          </button>
+          <button class="quick-action-card quick-action-featured" id="quick-add-expense-btn" type="button">
+            <span class="quick-action-icon quick-icon-expense"><svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></span>
+            <span class="quick-action-label">Catat Pengeluaran</span>
+          </button>
+          <button class="quick-action-card" id="quick-budget-btn" type="button">
+            <span class="quick-action-icon quick-icon-primary"><svg class="icon" aria-hidden="true"><use href="#i-target"></use></svg></span>
+            <span class="quick-action-label">Atur Target</span>
+          </button>
+          <button class="quick-action-card" id="quick-stats-btn" type="button">
+            <span class="quick-action-icon"><svg class="icon" aria-hidden="true"><use href="#i-chart"></use></svg></span>
+            <span class="quick-action-label">Lihat Statistik</span>
           </button>
         </div>
-        <div class="card-content" id="budget-content">
-          <!-- Populated dynamically -->
-        </div>
       </section>
 
-      <!-- Visualisasi & Analisis Grafik -->
-      <section class="card" aria-labelledby="charts-heading" id="charts-section">
-        <div class="card-header charts-header">
+      <!-- Aktivitas Terbaru (Tab: Beranda) -->
+      <section class="card" id="home-recent-section" data-tabs="home" aria-labelledby="home-recent-heading">
+        <div class="card-header txn-header">
           <div>
-            <h2 class="card-title" id="charts-heading">Visualisasi & Tren</h2>
-            <p class="card-description" id="charts-desc">Grafik tren 6 bulan dan proporsi pengeluaran</p>
+            <h2 class="card-title" id="home-recent-heading">Aktivitas Terbaru</h2>
+            <p class="card-description" id="home-recent-desc">5 transaksi terakhir</p>
           </div>
-          <div class="chart-tab-group" role="tablist" aria-label="Pilihan grafik visualisasi">
-            <button class="btn btn-sm btn-secondary chart-tab active" id="tab-chart-trend" type="button" role="tab" aria-selected="true">
-              <svg class="icon" aria-hidden="true"><use href="#i-chart"></use></svg>
-              <span>Tren 6 Bulan</span>
-            </button>
-            <button class="btn btn-sm btn-outline chart-tab" id="tab-chart-donut" type="button" role="tab" aria-selected="false">
-              <svg class="icon" aria-hidden="true"><use href="#i-donut"></use></svg>
-              <span>Porsi Pengeluaran</span>
-            </button>
-          </div>
+          <button class="btn btn-outline btn-sm" id="home-see-all-btn" type="button">
+            <span>Lihat semua</span>
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+          </button>
         </div>
-        <div class="card-content" id="chart-content">
-          <!-- Rendered dynamically -->
+        <div class="card-content">
+          <ul id="home-recent-list" class="txn-list"></ul>
+          <div id="home-recent-empty" class="empty-state" hidden>
+            <svg class="icon icon-lg" aria-hidden="true"><use href="#i-receipt"></use></svg>
+            <p>Belum ada transaksi tercatat.</p>
+          </div>
         </div>
       </section>
 
-      <!-- Filter Transaksi -->
-      <section class="card" aria-labelledby="filter-heading">
+      <!-- Filter Transaksi (Tab: Anggaran, Statistik, Transaksi) -->
+      <section class="card" id="filter-section" data-tabs="budgets stats transactions" aria-labelledby="filter-heading" hidden>
         <div class="card-header">
           <h2 class="card-title" id="filter-heading">Filter</h2>
           <p class="card-description" id="summary-scope">Semua transaksi</p>
@@ -319,8 +363,48 @@
         </div>
       </section>
 
-      <!-- Daftar Transaksi -->
-      <section class="card" aria-labelledby="txn-heading" id="txn-section">
+      <!-- Target & Anggaran Bulanan (Tab: Anggaran) -->
+      <section class="card" aria-labelledby="budget-heading" id="budget-section" data-tabs="budgets" hidden>
+        <div class="card-header budget-header">
+          <div>
+            <h2 class="card-title" id="budget-heading">Target & Anggaran</h2>
+            <p class="card-description" id="budget-month-desc">Bulan ini</p>
+          </div>
+          <button class="btn btn-outline btn-sm" id="manage-budget-btn" type="button">
+            <svg class="icon" aria-hidden="true"><use href="#i-target"></use></svg>
+            <span>Atur Target</span>
+          </button>
+        </div>
+        <div class="card-content" id="budget-content">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <!-- Visualisasi & Analisis Grafik (Tab: Statistik) -->
+      <section class="card" aria-labelledby="charts-heading" id="charts-section" data-tabs="stats" hidden>
+        <div class="card-header charts-header">
+          <div>
+            <h2 class="card-title" id="charts-heading">Visualisasi & Tren</h2>
+            <p class="card-description" id="charts-desc">Grafik tren 6 bulan dan proporsi pengeluaran</p>
+          </div>
+          <div class="chart-tab-group" role="tablist" aria-label="Pilihan grafik visualisasi">
+            <button class="btn btn-sm btn-secondary chart-tab active" id="tab-chart-trend" type="button" role="tab" aria-selected="true">
+              <svg class="icon" aria-hidden="true"><use href="#i-chart"></use></svg>
+              <span>Tren 6 Bulan</span>
+            </button>
+            <button class="btn btn-sm btn-outline chart-tab" id="tab-chart-donut" type="button" role="tab" aria-selected="false">
+              <svg class="icon" aria-hidden="true"><use href="#i-donut"></use></svg>
+              <span>Porsi Pengeluaran</span>
+            </button>
+          </div>
+        </div>
+        <div class="card-content" id="chart-content">
+          <!-- Rendered dynamically -->
+        </div>
+      </section>
+
+      <!-- Daftar Transaksi (Tab: Transaksi) -->
+      <section class="card" aria-labelledby="txn-heading" id="txn-section" data-tabs="transactions" hidden>
         <div class="card-header txn-header">
           <div>
             <h2 class="card-title" id="txn-heading">Transaksi</h2>
@@ -348,7 +432,78 @@
           <ul id="txn-list" class="txn-list"></ul>
         </div>
       </section>
+
+      <!-- Pengaturan & Akun (Tab: Akun) -->
+      <section class="card" id="account-section" data-tabs="account" aria-labelledby="account-heading" hidden>
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" id="account-heading">Akun & Pengaturan</h2>
+            <p class="card-description" id="account-username-desc">Kelola preferensi dan keamanan akun Anda</p>
+          </div>
+        </div>
+        <div class="card-content account-list">
+          <div class="account-item">
+            <div class="account-item-info">
+              <p class="account-item-title">Tampilan Tema</p>
+              <p class="account-item-desc">Beralih antara mode terang dan mode gelap</p>
+            </div>
+            <button class="btn btn-outline btn-sm theme-toggle-btn" type="button">
+              <svg class="icon theme-icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+              <svg class="icon theme-icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+              <span>Ganti Tema</span>
+            </button>
+          </div>
+
+          <div class="account-item">
+            <div class="account-item-info">
+              <p class="account-item-title">Keamanan Akun</p>
+              <p class="account-item-desc">Perbarui kata sandi masuk secara berkala</p>
+            </div>
+            <button class="btn btn-outline btn-sm" id="account-change-pass-btn" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg>
+              <span>Ubah Kata Sandi</span>
+            </button>
+          </div>
+
+          <div class="account-item">
+            <div class="account-item-info">
+              <p class="account-item-title">Sesi Pengguna</p>
+              <p class="account-item-desc">Keluar dari akun FinTrack di perangkat ini</p>
+            </div>
+            <button class="btn btn-destructive btn-sm" id="account-logout-btn" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#i-logout"></use></svg>
+              <span>Keluar</span>
+            </button>
+          </div>
+        </div>
+      </section>
     </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" id="bottom-nav" aria-label="Navigasi utama">
+      <div class="bottom-nav-inner">
+        <button class="bottom-nav-btn active" type="button" data-tab="home" aria-current="page">
+          <svg class="icon" aria-hidden="true"><use href="#i-home"></use></svg>
+          <span>Beranda</span>
+        </button>
+        <button class="bottom-nav-btn" type="button" data-tab="budgets">
+          <svg class="icon" aria-hidden="true"><use href="#i-target"></use></svg>
+          <span>Anggaran</span>
+        </button>
+        <button class="bottom-nav-btn" type="button" data-tab="stats">
+          <svg class="icon" aria-hidden="true"><use href="#i-chart"></use></svg>
+          <span>Statistik</span>
+        </button>
+        <button class="bottom-nav-btn" type="button" data-tab="transactions">
+          <svg class="icon" aria-hidden="true"><use href="#i-receipt"></use></svg>
+          <span>Transaksi</span>
+        </button>
+        <button class="bottom-nav-btn" type="button" data-tab="account">
+          <svg class="icon" aria-hidden="true"><use href="#i-user"></use></svg>
+          <span>Akun</span>
+        </button>
+      </div>
+    </nav>
   </div>
 
   <!-- Add / edit dialog -->

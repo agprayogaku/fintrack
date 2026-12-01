@@ -62,6 +62,7 @@ const state = {
   editingId: null,
   deletingId: null,
   activeChartTab: 'trend',
+  activeTab: 'home',
   syncing: false,
 };
 
@@ -393,14 +394,19 @@ function applyTheme(theme) {
   if (theme === 'dark' || theme === 'light') {
     document.documentElement.setAttribute('data-theme', theme);
   } else {
-    document.documentElement.removeAttribute('data-theme');
+    document.documentElement.setAttribute('data-theme', 'dark');
+  }
+  const metaTheme = typeof document.querySelector === 'function'
+    ? document.querySelector('meta[name="theme-color"]')
+    : null;
+  if (metaTheme) {
+    metaTheme.setAttribute('content', theme === 'light' ? '#f4f6fc' : '#060919');
   }
 }
 
 function toggleTheme() {
   const currentAttr = document.documentElement.getAttribute('data-theme');
-  const systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const isDarkNow = currentAttr ? currentAttr === 'dark' : systemDark;
+  const isDarkNow = currentAttr ? currentAttr === 'dark' : true;
   const newTheme = isDarkNow ? 'light' : 'dark';
 
   try {
@@ -431,9 +437,7 @@ function toggleTheme() {
 
 function initTheme() {
   const stored = getStoredTheme();
-  if (stored) {
-    applyTheme(stored);
-  }
+  applyTheme(stored || 'dark');
 }
 
 /* ---------- Views & Auth Tabs ---------- */
@@ -471,10 +475,54 @@ function showApp() {
   $('login-view').hidden = true;
   $('app-view').hidden = false;
   triggerAnimationClass($('app-view'), 'view-enter');
-  $('current-user').textContent = state.session && state.session.user
+  const username = state.session && state.session.user
     ? state.session.user.username
     : 'Keuangan Pribadi';
+  $('current-user').textContent = username;
+  if ($('home-greeting-name')) {
+    $('home-greeting-name').textContent = state.session && state.session.user
+      ? `Halo, ${username}!`
+      : 'Halo!';
+  }
+  if ($('account-username-desc')) {
+    $('account-username-desc').textContent = state.session && state.session.user
+      ? `Masuk sebagai ${username}`
+      : 'Kelola preferensi dan keamanan akun Anda';
+  }
+  switchAppTab(state.activeTab || 'home');
   updateSyncStatus();
+}
+
+function switchAppTab(tabName) {
+  const validTabs = ['home', 'budgets', 'stats', 'transactions', 'account'];
+  const target = validTabs.includes(tabName) ? tabName : 'home';
+  state.activeTab = target;
+
+  document.querySelectorAll('[data-tabs]').forEach((section) => {
+    const allowed = String(section.dataset.tabs || '').split(/\s+/).filter(Boolean);
+    const shouldShow = allowed.includes(target);
+    const wasHidden = section.hidden;
+    section.hidden = !shouldShow;
+    if (shouldShow && wasHidden) {
+      triggerAnimationClass(section, 'panel-enter');
+    }
+  });
+
+  document.querySelectorAll('.bottom-nav-btn').forEach((btn) => {
+    const isActive = btn.dataset.tab === target;
+    btn.classList.toggle('active', isActive);
+    if (isActive) {
+      btn.setAttribute('aria-current', 'page');
+    } else {
+      btn.removeAttribute('aria-current');
+    }
+  });
+
+  if (target === 'budgets' && state.session) {
+    renderBudgets();
+  } else if (target === 'stats' && state.session) {
+    renderCharts();
+  }
 }
 
 function showLoginError(message) {
@@ -647,6 +695,7 @@ function normalizeTransaction(raw) {
 
 function renderAll() {
   renderSummary();
+  renderHomeRecent();
   renderBudgets();
   renderCharts();
   renderTransactions();
@@ -797,6 +846,76 @@ function getBudgetCategories() {
   });
 }
 
+function createTransactionItemNode(txn, idx, includeActions = true) {
+  const item = createElement('li', 'txn-item');
+  item.style.setProperty('--stagger', String(Math.min(idx, 10)));
+
+  const avatar = createElement(
+    'span',
+    'txn-avatar ' + (txn.type === 'income' ? 'txn-avatar-income' : 'txn-avatar-expense')
+  );
+  avatar.append(createSvgIcon(txn.type === 'income' ? 'arrow-down-left' : 'arrow-up-right'));
+
+  const main = createElement('div', 'txn-main');
+  main.append(createElement('p', 'txn-description', txn.description || '(Tanpa deskripsi)'));
+
+  const meta = createElement('div', 'txn-meta');
+  meta.append(createElement(
+    'span',
+    'badge ' + (txn.type === 'income' ? 'badge-income' : 'badge-expense'),
+    txn.type === 'income' ? 'Pemasukan' : 'Pengeluaran'
+  ));
+
+  if (txn._pending) {
+    const pendingBadge = createElement('span', 'badge badge-pending', 'Menunggu sinkron');
+    meta.append(pendingBadge);
+  }
+
+  // Hanya pengeluaran yang menampilkan kategori anggaran (pemasukan bertindak sebagai celengan tanpa kategori)
+  if (txn.type === 'expense') {
+    const categoryLabel = txn.category && txn.category !== '-' ? txn.category : 'Lainnya';
+    meta.append(createElement('span', null, categoryLabel));
+    meta.append(createElement('span', null, '·'));
+  }
+
+  meta.append(createElement('span', null, formatDate(txn.date)));
+  main.append(meta);
+
+  const side = createElement('div', 'txn-side');
+  side.append(createElement(
+    'span',
+    'txn-amount ' + (txn.type === 'income' ? 'income-text' : 'expense-text'),
+    formatSignedRupiah(txn.amount, txn.type)
+  ));
+
+  if (includeActions) {
+    const actions = createElement('div', 'txn-actions');
+    actions.append(
+      createIconButton('pencil', 'Ubah transaksi: ' + txn.description, 'edit', txn.id),
+      createIconButton('trash', 'Hapus transaksi: ' + txn.description, 'delete', txn.id)
+    );
+    side.append(actions);
+  }
+
+  item.append(avatar, main, side);
+  return item;
+}
+
+function renderHomeRecent() {
+  const listElement = $('home-recent-list');
+  const emptyElement = $('home-recent-empty');
+  if (!listElement || !emptyElement) return;
+
+  listElement.replaceChildren();
+  const recent = filterTransactions(state.transactions, {}).slice(0, 5);
+  emptyElement.hidden = recent.length > 0;
+  listElement.hidden = recent.length === 0;
+
+  recent.forEach((txn, idx) => {
+    listElement.append(createTransactionItemNode(txn, idx, false));
+  });
+}
+
 function renderTransactions() {
   const list = visibleTransactions();
   const listElement = $('txn-list');
@@ -816,50 +935,7 @@ function renderTransactions() {
   if (isLoading) return;
 
   list.forEach((txn, idx) => {
-    const item = createElement('li', 'txn-item');
-    item.style.setProperty('--stagger', String(Math.min(idx, 10)));
-
-    const main = createElement('div', 'txn-main');
-    main.append(createElement('p', 'txn-description', txn.description || '(Tanpa deskripsi)'));
-
-    const meta = createElement('div', 'txn-meta');
-    meta.append(createElement(
-      'span',
-      'badge ' + (txn.type === 'income' ? 'badge-income' : 'badge-expense'),
-      txn.type === 'income' ? 'Pemasukan' : 'Pengeluaran'
-    ));
-
-    if (txn._pending) {
-      const pendingBadge = createElement('span', 'badge badge-pending', 'Menunggu sinkron');
-      meta.append(pendingBadge);
-    }
-
-    // Hanya pengeluaran yang menampilkan kategori anggaran (pemasukan bertindak sebagai celengan tanpa kategori)
-    if (txn.type === 'expense') {
-      const categoryLabel = txn.category && txn.category !== '-' ? txn.category : 'Lainnya';
-      meta.append(createElement('span', null, categoryLabel));
-      meta.append(createElement('span', null, '·'));
-    }
-
-    meta.append(createElement('span', null, formatDate(txn.date)));
-    main.append(meta);
-
-    const side = createElement('div', 'txn-side');
-    side.append(createElement(
-      'span',
-      'txn-amount ' + (txn.type === 'income' ? 'income-text' : 'expense-text'),
-      formatSignedRupiah(txn.amount, txn.type)
-    ));
-
-    const actions = createElement('div', 'txn-actions');
-    actions.append(
-      createIconButton('pencil', 'Ubah transaksi: ' + txn.description, 'edit', txn.id),
-      createIconButton('trash', 'Hapus transaksi: ' + txn.description, 'delete', txn.id)
-    );
-    side.append(actions);
-
-    item.append(main, side);
-    listElement.append(item);
+    listElement.append(createTransactionItemNode(txn, idx, true));
   });
 }
 
@@ -1349,6 +1425,78 @@ function renderMonthlyTrendChart(container) {
   const colW = chartW / months.length;
   const barW = Math.min(20, colW * 0.32);
 
+  const stage = createElement('div', 'chart-stage');
+  const popup = createElement('div', 'chart-tap-popup');
+  popup.hidden = true;
+  popup.setAttribute('role', 'status');
+  popup.setAttribute('aria-live', 'polite');
+
+  let activeBarNode = null;
+  let activeBarKey = '';
+
+  const hideBarPopup = () => {
+    popup.hidden = true;
+    popup.replaceChildren();
+    svg.classList.remove('has-selection');
+    if (activeBarNode) {
+      activeBarNode.classList.remove('is-selected');
+      activeBarNode = null;
+    }
+    activeBarKey = '';
+  };
+
+  const showBarPopup = (barNode, monthLabel, type, amount) => {
+    const key = `${monthLabel}:${type}`;
+    if (activeBarKey === key) {
+      hideBarPopup();
+      return;
+    }
+
+    if (activeBarNode) {
+      activeBarNode.classList.remove('is-selected');
+    }
+    activeBarNode = barNode;
+    activeBarKey = key;
+    barNode.classList.add('is-selected');
+    svg.classList.add('has-selection');
+
+    const main = createElement('div', 'chart-tap-popup-main');
+    const dot = createElement('span', 'chart-tap-dot ' + (type === 'income' ? 'chart-tap-dot-income' : 'chart-tap-dot-expense'));
+    const meta = createElement('div', 'chart-tap-meta');
+    meta.append(
+      createElement('span', 'chart-tap-title', `${monthLabel} · ${type === 'income' ? 'Pemasukan' : 'Pengeluaran'}`),
+      createElement('span', 'chart-tap-amount', formatRupiah(amount))
+    );
+    main.append(dot, meta);
+
+    const closeBtn = createElement('button', 'btn btn-ghost btn-icon btn-sm chart-tap-close');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Tutup detail grafik');
+    closeBtn.append(createSvgIcon('close'));
+    closeBtn.addEventListener('click', hideBarPopup);
+
+    popup.replaceChildren(main, closeBtn);
+    popup.hidden = false;
+  };
+
+  const bindBarInteraction = (barNode, monthLabel, type, amount) => {
+    barNode.setAttribute('tabindex', '0');
+    barNode.setAttribute('role', 'button');
+    barNode.setAttribute('aria-label', `${monthLabel} ${type === 'income' ? 'Pemasukan' : 'Pengeluaran'}: ${formatRupiah(amount)}`);
+    barNode.addEventListener('click', (event) => {
+      event.stopPropagation();
+      showBarPopup(barNode, monthLabel, type, amount);
+    });
+    barNode.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        showBarPopup(barNode, monthLabel, type, amount);
+      }
+    });
+  };
+
+  svg.addEventListener('click', hideBarPopup);
+
   months.forEach((m, idx) => {
     const groupX = padLeft + idx * colW + colW / 2;
 
@@ -1360,13 +1508,14 @@ function renderMonthlyTrendChart(container) {
     incBar.setAttribute('y', String(incY));
     incBar.setAttribute('width', String(barW));
     incBar.setAttribute('height', String(incH));
-    incBar.setAttribute('rx', '3');
+    incBar.setAttribute('rx', '6');
     incBar.setAttribute('fill', 'var(--income)');
     incBar.setAttribute('class', 'chart-bar');
     incBar.style.setProperty('--stagger', String(idx));
     const incTitle = document.createElementNS(SVG_NS, 'title');
     incTitle.textContent = `${m.label}: Masuk ${formatRupiah(m.income)}`;
     incBar.append(incTitle);
+    bindBarInteraction(incBar, m.label, 'income', m.income);
     svg.append(incBar);
 
     // Expense bar
@@ -1377,13 +1526,14 @@ function renderMonthlyTrendChart(container) {
     expBar.setAttribute('y', String(expY));
     expBar.setAttribute('width', String(barW));
     expBar.setAttribute('height', String(expH));
-    expBar.setAttribute('rx', '3');
+    expBar.setAttribute('rx', '6');
     expBar.setAttribute('fill', 'var(--expense)');
     expBar.setAttribute('class', 'chart-bar');
     expBar.style.setProperty('--stagger', String(idx));
     const expTitle = document.createElementNS(SVG_NS, 'title');
     expTitle.textContent = `${m.label}: Keluar ${formatRupiah(m.expense)}`;
     expBar.append(expTitle);
+    bindBarInteraction(expBar, m.label, 'expense', m.expense);
     svg.append(expBar);
 
     // Month label
@@ -1400,6 +1550,7 @@ function renderMonthlyTrendChart(container) {
 
   const wrap = createElement('div', 'chart-svg-wrap');
   wrap.append(svg);
+  stage.append(popup, wrap);
 
   // Legend
   const legend = createElement('div', 'chart-legend');
@@ -1414,7 +1565,7 @@ function renderMonthlyTrendChart(container) {
   expLegend.append(expColor, createElement('span', null, 'Pengeluaran'));
 
   legend.append(incLegend, expLegend);
-  container.append(wrap, legend);
+  container.append(stage, legend);
 }
 
 function renderExpenseDonutChart(container) {
@@ -1646,7 +1797,7 @@ function resetTxnForm() {
   Array.from($('txn-form').elements).forEach((field) => field.removeAttribute('aria-invalid'));
 }
 
-function openTransactionDialog(transaction) {
+function openTransactionDialog(transaction, defaultType = 'expense') {
   state.editingId = transaction ? transaction.id : null;
   resetTxnForm();
 
@@ -1660,6 +1811,7 @@ function openTransactionDialog(transaction) {
     $('txn-dialog-description').textContent = 'Perbarui detail transaksi.';
     $('txn-submit').textContent = 'Simpan perubahan';
   } else {
+    $('txn-type').value = defaultType === 'income' ? 'income' : 'expense';
     updateTxnCategoryOptions();
     $('txn-dialog-title').textContent = 'Tambah transaksi';
     $('txn-dialog-description').textContent = 'Catat pemasukan atau pengeluaran baru.';
@@ -2498,6 +2650,44 @@ function bindEvents() {
   $('open-change-pass-btn').addEventListener('click', openChangePasswordDialog);
   $('change-password-form').addEventListener('submit', handleChangePasswordSubmit);
 
+  // Bottom navigation tabs
+  document.querySelectorAll('.bottom-nav-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      switchAppTab(btn.dataset.tab);
+      if (typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      }
+    });
+  });
+
+  // Home quick actions & recent see-all
+  if ($('hero-add-btn')) {
+    $('hero-add-btn').addEventListener('click', () => openTransactionDialog(null));
+  }
+  if ($('quick-add-income-btn')) {
+    $('quick-add-income-btn').addEventListener('click', () => openTransactionDialog(null, 'income'));
+  }
+  if ($('quick-add-expense-btn')) {
+    $('quick-add-expense-btn').addEventListener('click', () => openTransactionDialog(null, 'expense'));
+  }
+  if ($('quick-budget-btn')) {
+    $('quick-budget-btn').addEventListener('click', openBudgetDialog);
+  }
+  if ($('quick-stats-btn')) {
+    $('quick-stats-btn').addEventListener('click', () => switchAppTab('stats'));
+  }
+  if ($('home-see-all-btn')) {
+    $('home-see-all-btn').addEventListener('click', () => switchAppTab('transactions'));
+  }
+
+  // Account tab controls
+  if ($('account-change-pass-btn')) {
+    $('account-change-pass-btn').addEventListener('click', openChangePasswordDialog);
+  }
+  if ($('account-logout-btn')) {
+    $('account-logout-btn').addEventListener('click', handleLogout);
+  }
+
   $('add-button').addEventListener('click', () => openTransactionDialog(null));
   $('empty-add-button').addEventListener('click', () => openTransactionDialog(null));
 
@@ -2735,6 +2925,12 @@ function runSelfTests() {
   check('filter total anggaran mengikuti kategori terpilih', filteredBudgetStatus.totalBudget === 1000000);
   check('label periode satu bulan penuh tampilkan nama bulan', getBudgetPeriodLabel({ from: '2026-11-01', to: '2026-11-30', category: '' }, filteredBudgetStatus).includes('November 2026'));
   check('label periode rentang acak tampilkan Periode', getBudgetPeriodLabel({ from: '2026-10-15', to: '2026-11-15', category: 'Makanan' }, filteredBudgetStatus).includes('Periode:') && getBudgetPeriodLabel({ from: '2026-10-15', to: '2026-11-15', category: 'Makanan' }, filteredBudgetStatus).includes('Kategori: Makanan'));
+
+  // Pengujian pemisahan tab navigasi bawah
+  switchAppTab('budgets');
+  check('switchAppTab berpindah ke budgets', state.activeTab === 'budgets');
+  switchAppTab('unknown-tab');
+  check('switchAppTab fallback ke home untuk tab tidak dikenal', state.activeTab === 'home');
 
   console.table(results);
   const failed = results.filter((result) => !result.pass);
