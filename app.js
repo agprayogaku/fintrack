@@ -80,6 +80,40 @@ function formatRupiah(value) {
   return rupiahFormatter.format(Number(value) || 0);
 }
 
+function formatThousandsID(value) {
+  const digits = String(value == null ? '' : value).replace(/\D/g, '');
+  if (!digits) return '';
+  const normalized = digits.replace(/^0+(?=\d)/, '');
+  return normalized.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function parseThousandsNumber(value) {
+  const digits = String(value == null ? '' : value).replace(/\D/g, '');
+  return digits ? Number(digits) : 0;
+}
+
+function attachThousandsInputFormatter(input) {
+  if (!input || input.dataset.thousandsBound === 'true') return;
+  input.dataset.thousandsBound = 'true';
+  input.addEventListener('input', () => {
+    const raw = input.value;
+    const cursorPos = typeof input.selectionStart === 'number' ? input.selectionStart : raw.length;
+    const digitsBeforeCursor = raw.slice(0, cursorPos).replace(/\D/g, '').length;
+    const formatted = formatThousandsID(raw);
+    input.value = formatted;
+
+    if (typeof input.setSelectionRange === 'function') {
+      let pos = 0;
+      let seenDigits = 0;
+      while (pos < formatted.length && seenDigits < digitsBeforeCursor) {
+        if (/\d/.test(formatted[pos])) seenDigits += 1;
+        pos += 1;
+      }
+      input.setSelectionRange(pos, pos);
+    }
+  });
+}
+
 function formatSignedRupiah(value, type) {
   return (type === 'income' ? '+' : '−') + formatRupiah(value);
 }
@@ -562,9 +596,11 @@ function expireSession() {
   resetFilterControls();
   state.editingId = null;
   state.deletingId = null;
+  closeProfileToastMenu(true);
   closeDialog($('txn-dialog'), true);
   closeDialog($('delete-dialog'), true);
   closeDialog($('budget-dialog'), true);
+  closeDialog($('filter-dialog'), true);
   closeDialog($('reset-password-dialog'), true);
   closeDialog($('change-password-dialog'), true);
   showLogin(CONFIG.SESSION_EXPIRED_MESSAGE);
@@ -753,7 +789,11 @@ function renderSummary() {
 }
 
 function renderScope() {
-  $('summary-scope').textContent = hasActiveFilters() ? 'Sesuai filter' : 'Semua transaksi';
+  const active = hasActiveFilters();
+  $('summary-scope').textContent = active ? 'Sesuai filter' : 'Semua transaksi';
+  if ($('filter-active-dot')) {
+    $('filter-active-dot').hidden = !active;
+  }
 }
 
 function renderCategoryOptions() {
@@ -891,8 +931,7 @@ function createTransactionItemNode(txn, idx, includeActions = true) {
   if (includeActions) {
     const actions = createElement('div', 'txn-actions');
     actions.append(
-      createIconButton('pencil', 'Ubah transaksi: ' + txn.description, 'edit', txn.id),
-      createIconButton('trash', 'Hapus transaksi: ' + txn.description, 'delete', txn.id)
+      createIconButton('pencil', 'Ubah transaksi: ' + txn.description, 'edit', txn.id)
     );
     side.append(actions);
   }
@@ -1136,7 +1175,7 @@ function renderBudgets() {
       createElement('p', null, emptyTitle),
       createElement('p', 'field-description', emptyDesc),
       (() => {
-        const btn = createElement('button', 'btn btn-outline btn-sm', 'Atur Target Sekarang');
+        const btn = createElement('button', 'btn btn-outline btn-sm', 'Atur Anggaran');
         btn.type = 'button';
         btn.addEventListener('click', openBudgetDialog);
         return btn;
@@ -1262,12 +1301,13 @@ function createBudgetRow(categoryName = '', amountVal = '') {
   catInput.dataset.field = 'category';
 
   const amtInput = createElement('input', 'input');
-  amtInput.type = 'number';
-  amtInput.min = '0';
-  amtInput.step = '1000';
+  amtInput.type = 'text';
+  amtInput.inputMode = 'numeric';
+  amtInput.autocomplete = 'off';
   amtInput.placeholder = 'Target Rp (opsional)';
-  amtInput.value = (amountVal !== '' && Number(amountVal) > 0) ? String(amountVal) : '';
+  amtInput.value = (amountVal !== '' && Number(amountVal) > 0) ? formatThousandsID(String(amountVal)) : '';
   amtInput.dataset.field = 'amount';
+  attachThousandsInputFormatter(amtInput);
 
   const removeBtn = createElement('button', 'btn btn-ghost btn-icon btn-sm');
   removeBtn.type = 'button';
@@ -1297,7 +1337,7 @@ async function handleBudgetSubmit(event) {
     const catInput = row.querySelector('[data-field="category"]');
     const amtInput = row.querySelector('[data-field="amount"]');
     const cat = catInput ? catInput.value.trim() : '';
-    const amt = amtInput && amtInput.value.trim() !== '' ? Math.trunc(Number(amtInput.value) || 0) : 0;
+    const amt = amtInput && amtInput.value.trim() !== '' ? Math.trunc(parseThousandsNumber(amtInput.value)) : 0;
 
     // Anggaran khusus pengeluaran (terima nominal >= 0, kosong = 0 fleksibel)
     if (cat && cat !== '-' && cat !== 'Pendapatan' && amt >= 0) {
@@ -1791,30 +1831,45 @@ function closeDialog(dialog, immediate = false) {
 function resetTxnForm() {
   $('txn-form').reset();
   $('txn-type').value = 'expense';
+  if ($('txn-type-field')) $('txn-type-field').hidden = false;
+  if ($('txn-delete-btn')) $('txn-delete-btn').hidden = true;
   $('txn-date').value = todayISO();
   hideTxnFormError();
   updateTxnCategoryOptions();
   Array.from($('txn-form').elements).forEach((field) => field.removeAttribute('aria-invalid'));
 }
 
-function openTransactionDialog(transaction, defaultType = 'expense') {
+function openTransactionDialog(transaction, defaultType = 'expense', hideTypeSelector = false) {
   state.editingId = transaction ? transaction.id : null;
   resetTxnForm();
 
   if (transaction) {
     $('txn-type').value = transaction.type;
+    if ($('txn-type-field')) $('txn-type-field').hidden = false;
+    if ($('txn-delete-btn')) $('txn-delete-btn').hidden = false;
     $('txn-date').value = transaction.date;
     $('txn-description').value = transaction.description;
-    $('txn-amount').value = String(transaction.amount);
+    $('txn-amount').value = formatThousandsID(String(transaction.amount));
     updateTxnCategoryOptions(transaction.type === 'expense' ? transaction.category : '');
     $('txn-dialog-title').textContent = 'Ubah transaksi';
     $('txn-dialog-description').textContent = 'Perbarui detail transaksi.';
     $('txn-submit').textContent = 'Simpan perubahan';
   } else {
-    $('txn-type').value = defaultType === 'income' ? 'income' : 'expense';
+    const type = defaultType === 'income' ? 'income' : 'expense';
+    $('txn-type').value = type;
+    if ($('txn-type-field')) {
+      $('txn-type-field').hidden = Boolean(hideTypeSelector);
+    }
     updateTxnCategoryOptions();
-    $('txn-dialog-title').textContent = 'Tambah transaksi';
-    $('txn-dialog-description').textContent = 'Catat pemasukan atau pengeluaran baru.';
+    if (hideTypeSelector) {
+      $('txn-dialog-title').textContent = type === 'income' ? 'Catat Pemasukan' : 'Catat Pengeluaran';
+      $('txn-dialog-description').textContent = type === 'income'
+        ? 'Tambahkan saldo pemasukan baru.'
+        : 'Catat pengeluaran berdasarkan kategori anggaran.';
+    } else {
+      $('txn-dialog-title').textContent = 'Tambah transaksi';
+      $('txn-dialog-description').textContent = 'Catat pemasukan atau pengeluaran baru.';
+    }
     $('txn-submit').textContent = 'Simpan';
   }
 
@@ -1853,7 +1908,7 @@ function readTxnForm() {
     date: $('txn-date').value,
     description: $('txn-description').value.trim(),
     category: rawCategory,
-    amount: Number($('txn-amount').value),
+    amount: parseThousandsNumber($('txn-amount').value),
     type: type,
   };
 }
@@ -2119,9 +2174,11 @@ function handleLogout() {
   resetFilterControls();
   state.editingId = null;
   state.deletingId = null;
+  closeProfileToastMenu(true);
   closeDialog($('txn-dialog'), true);
   closeDialog($('delete-dialog'), true);
   closeDialog($('budget-dialog'), true);
+  closeDialog($('filter-dialog'), true);
   closeDialog($('reset-password-dialog'), true);
   closeDialog($('change-password-dialog'), true);
   $('txn-list').replaceChildren();
@@ -2627,6 +2684,49 @@ function registerServiceWorker() {
 
 /* ---------- Wiring & Event Listeners ---------- */
 
+function openProfileToastMenu() {
+  const menu = $('profile-toast-menu');
+  const trigger = $('profile-menu-btn');
+  if (!menu || !trigger) return;
+
+  const username = state.session && state.session.user ? state.session.user.username : 'Pengguna';
+  if ($('profile-menu-username')) $('profile-menu-username').textContent = username;
+  if ($('profile-menu-status')) {
+    $('profile-menu-status').textContent = navigator.onLine ? 'Online · Tersinkron' : 'Mode Offline';
+  }
+
+  menu.classList.remove('is-leaving');
+  menu.hidden = false;
+  trigger.setAttribute('aria-expanded', 'true');
+}
+
+function closeProfileToastMenu(immediate = false) {
+  const menu = $('profile-toast-menu');
+  const trigger = $('profile-menu-btn');
+  if (!menu || menu.hidden) return;
+  if (trigger) trigger.setAttribute('aria-expanded', 'false');
+
+  if (immediate || prefersReducedMotion()) {
+    menu.classList.remove('is-leaving');
+    menu.hidden = true;
+    return;
+  }
+
+  if (menu.classList.contains('is-leaving')) return;
+  menu.classList.add('is-leaving');
+  setTimeout(() => {
+    menu.classList.remove('is-leaving');
+    menu.hidden = true;
+  }, 150);
+}
+
+function toggleProfileToastMenu() {
+  const menu = $('profile-toast-menu');
+  if (!menu) return;
+  if (menu.hidden) openProfileToastMenu();
+  else closeProfileToastMenu();
+}
+
 function bindEvents() {
   // Theme toggle buttons
   document.querySelectorAll('.theme-toggle-btn').forEach((btn) => {
@@ -2641,14 +2741,55 @@ function bindEvents() {
 
   $('login-form').addEventListener('submit', handleLogin);
   $('register-form').addEventListener('submit', handleRegister);
-  $('logout-button').addEventListener('click', handleLogout);
   $('retry-button').addEventListener('click', loadTransactions);
 
-  // Forgot password & Change password
+  // Forgot password & Change password & Profile toast menu
   $('forgot-password-link').addEventListener('click', openResetPasswordDialog);
   $('reset-password-form').addEventListener('submit', handleResetPasswordSubmit);
-  $('open-change-pass-btn').addEventListener('click', openChangePasswordDialog);
   $('change-password-form').addEventListener('submit', handleChangePasswordSubmit);
+
+  if ($('profile-menu-btn')) {
+    $('profile-menu-btn').addEventListener('click', (event) => {
+      event.stopPropagation();
+      toggleProfileToastMenu();
+    });
+  }
+  if ($('profile-menu-account')) {
+    $('profile-menu-account').addEventListener('click', () => {
+      closeProfileToastMenu();
+      switchAppTab('account');
+    });
+  }
+  if ($('profile-menu-password')) {
+    $('profile-menu-password').addEventListener('click', () => {
+      closeProfileToastMenu();
+      openChangePasswordDialog();
+    });
+  }
+  if ($('profile-menu-theme')) {
+    $('profile-menu-theme').addEventListener('click', () => {
+      closeProfileToastMenu();
+      toggleTheme();
+    });
+  }
+  if ($('profile-menu-logout')) {
+    $('profile-menu-logout').addEventListener('click', () => {
+      closeProfileToastMenu(true);
+      handleLogout();
+    });
+  }
+
+  document.addEventListener('click', (event) => {
+    const menu = $('profile-toast-menu');
+    const trigger = $('profile-menu-btn');
+    if (!menu || menu.hidden) return;
+    if (menu.contains(event.target) || (trigger && trigger.contains(event.target))) return;
+    closeProfileToastMenu();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeProfileToastMenu();
+  });
 
   // Bottom navigation tabs
   document.querySelectorAll('.bottom-nav-btn').forEach((btn) => {
@@ -2660,15 +2801,12 @@ function bindEvents() {
     });
   });
 
-  // Home quick actions & recent see-all
-  if ($('hero-add-btn')) {
-    $('hero-add-btn').addEventListener('click', () => openTransactionDialog(null));
-  }
+  // Home quick actions & recent see-all (modal catat di halaman utama tanpa dropdown jenis)
   if ($('quick-add-income-btn')) {
-    $('quick-add-income-btn').addEventListener('click', () => openTransactionDialog(null, 'income'));
+    $('quick-add-income-btn').addEventListener('click', () => openTransactionDialog(null, 'income', true));
   }
   if ($('quick-add-expense-btn')) {
-    $('quick-add-expense-btn').addEventListener('click', () => openTransactionDialog(null, 'expense'));
+    $('quick-add-expense-btn').addEventListener('click', () => openTransactionDialog(null, 'expense', true));
   }
   if ($('quick-budget-btn')) {
     $('quick-budget-btn').addEventListener('click', openBudgetDialog);
@@ -2691,6 +2829,8 @@ function bindEvents() {
   $('add-button').addEventListener('click', () => openTransactionDialog(null));
   $('empty-add-button').addEventListener('click', () => openTransactionDialog(null));
 
+  attachThousandsInputFormatter($('txn-amount'));
+
   // Toggle category field visibility and options when transaction type changes
   $('txn-type').addEventListener('change', () => {
     updateTxnCategoryOptions();
@@ -2700,6 +2840,16 @@ function bindEvents() {
   $('txn-form').addEventListener('input', (event) => {
     event.target.removeAttribute('aria-invalid');
   });
+
+  if ($('txn-delete-btn')) {
+    $('txn-delete-btn').addEventListener('click', () => {
+      if (!state.editingId) return;
+      const transaction = state.transactions.find((txn) => txn.id === state.editingId);
+      if (!transaction) return;
+      closeDialog($('txn-dialog'), true);
+      openDeleteDialog(transaction);
+    });
+  }
 
   $('delete-confirm').addEventListener('click', handleDeleteConfirm);
   $('delete-cancel').addEventListener('click', () => closeDialog($('delete-dialog')));
@@ -2730,7 +2880,13 @@ function bindEvents() {
     renderCharts();
   });
 
-  // Filter form and presets
+  // Filter modal, form, and presets
+  if ($('open-filter-btn')) {
+    $('open-filter-btn').addEventListener('click', () => openDialog($('filter-dialog')));
+  }
+  if ($('apply-filter-btn')) {
+    $('apply-filter-btn').addEventListener('click', () => closeDialog($('filter-dialog')));
+  }
   $('filter-form').addEventListener('change', handleFilterChange);
   $('clear-filters').addEventListener('click', clearFilters);
 
@@ -2758,6 +2914,7 @@ function bindEvents() {
       closeDialog($('txn-dialog'));
       closeDialog($('delete-dialog'));
       closeDialog($('budget-dialog'));
+      closeDialog($('filter-dialog'));
       closeDialog($('reset-password-dialog'));
       closeDialog($('change-password-dialog'));
     });
@@ -2931,6 +3088,16 @@ function runSelfTests() {
   check('switchAppTab berpindah ke budgets', state.activeTab === 'budgets');
   switchAppTab('unknown-tab');
   check('switchAppTab fallback ke home untuk tab tidak dikenal', state.activeTab === 'home');
+
+  // Pengujian pemformatan ribuan dan penyembunyian dropdown jenis di beranda
+  check('formatThousandsID menambahkan titik ribuan', formatThousandsID('1500000') === '1.500.000' && formatThousandsID('25000') === '25.000');
+  check('parseThousandsNumber mengembalikan angka bulat', parseThousandsNumber('1.500.000') === 1500000 && parseThousandsNumber('') === 0);
+  openTransactionDialog(null, 'income', true);
+  check('modal catat di beranda sembunyikan dropdown jenis', $('txn-type-field').hidden === true && $('txn-type').value === 'income');
+  check('modal tambah sembunyikan tombol hapus', $('txn-delete-btn').hidden === true);
+  openTransactionDialog({ id: 'tx-edit-1', type: 'expense', date: '2026-12-01', description: 'Kopi', category: 'Makanan', amount: 25000 });
+  check('modal ubah tampilkan tombol hapus dan format ribuan', $('txn-delete-btn').hidden === false && $('txn-amount').value === '25.000');
+  closeDialog($('txn-dialog'), true);
 
   console.table(results);
   const failed = results.filter((result) => !result.pass);

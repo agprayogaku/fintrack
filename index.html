@@ -98,6 +98,9 @@
     <symbol id="i-arrow-right" viewBox="0 0 24 24">
       <path d="M5 12h14M13 6l6 6-6 6"/>
     </symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24">
+      <path d="M3 6h18M7 12h10M10 18h4"/>
+    </symbol>
   </svg>
 
   <div id="offline-banner" class="offline-banner" role="status" hidden>
@@ -223,16 +226,42 @@
             <svg class="icon theme-icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
             <svg class="icon theme-icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
           </button>
-          <button class="btn btn-outline btn-sm btn-icon" id="open-change-pass-btn" type="button" aria-label="Ubah kata sandi" title="Ubah kata sandi">
-            <svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg>
-          </button>
-          <button class="btn btn-outline btn-sm" id="logout-button" type="button">
-            <svg class="icon" aria-hidden="true"><use href="#i-logout"></use></svg>
-            <span class="header-action-label">Keluar</span>
+          <button class="btn btn-outline btn-sm btn-icon profile-menu-trigger" id="profile-menu-btn" type="button" aria-label="Menu profil" aria-haspopup="menu" aria-expanded="false" aria-controls="profile-toast-menu" title="Profil">
+            <svg class="icon" aria-hidden="true"><use href="#i-user"></use></svg>
           </button>
         </div>
       </div>
     </header>
+
+    <!-- Interactive Profile Toast Menu -->
+    <div id="profile-toast-menu" class="profile-toast-menu" role="menu" aria-label="Menu profil" hidden>
+      <div class="profile-toast-header">
+        <span class="profile-toast-avatar" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-user"></use></svg></span>
+        <div class="profile-toast-user">
+          <p class="profile-toast-name" id="profile-menu-username">Pengguna</p>
+          <p class="profile-toast-status" id="profile-menu-status">Online</p>
+        </div>
+      </div>
+      <div class="profile-toast-actions">
+        <button class="profile-toast-item" id="profile-menu-account" type="button" role="menuitem">
+          <svg class="icon" aria-hidden="true"><use href="#i-target"></use></svg>
+          <span>Akun & Pengaturan</span>
+        </button>
+        <button class="profile-toast-item" id="profile-menu-password" type="button" role="menuitem">
+          <svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg>
+          <span>Ubah Kata Sandi</span>
+        </button>
+        <button class="profile-toast-item" id="profile-menu-theme" type="button" role="menuitem">
+          <svg class="icon theme-icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+          <svg class="icon theme-icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+          <span>Ganti Tema</span>
+        </button>
+        <button class="profile-toast-item profile-toast-item-danger" id="profile-menu-logout" type="button" role="menuitem">
+          <svg class="icon" aria-hidden="true"><use href="#i-logout"></use></svg>
+          <span>Keluar</span>
+        </button>
+      </div>
+    </div>
 
     <main class="container app-main">
       <div id="app-error" class="alert alert-destructive" role="alert" hidden>
@@ -253,9 +282,6 @@
             <p class="hero-balance-label">Saldo bersih</p>
             <p class="hero-balance-value" id="summary-net">Rp 0</p>
           </div>
-          <button class="hero-action-btn" id="hero-add-btn" type="button" aria-label="Catat transaksi baru" title="Catat transaksi baru">
-            <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
-          </button>
         </article>
 
         <div class="summary-subgrid">
@@ -295,7 +321,7 @@
           </button>
           <button class="quick-action-card" id="quick-budget-btn" type="button">
             <span class="quick-action-icon quick-icon-primary"><svg class="icon" aria-hidden="true"><use href="#i-target"></use></svg></span>
-            <span class="quick-action-label">Atur Target</span>
+            <span class="quick-action-label">Atur Anggaran</span>
           </button>
           <button class="quick-action-card" id="quick-stats-btn" type="button">
             <span class="quick-action-icon"><svg class="icon" aria-hidden="true"><use href="#i-chart"></use></svg></span>
@@ -326,40 +352,17 @@
       </section>
 
       <!-- Filter Transaksi (Tab: Anggaran, Statistik, Transaksi) -->
-      <section class="card" id="filter-section" data-tabs="budgets stats transactions" aria-labelledby="filter-heading" hidden>
-        <div class="card-header">
-          <h2 class="card-title" id="filter-heading">Filter</h2>
-          <p class="card-description" id="summary-scope">Semua transaksi</p>
-        </div>
-        <div class="card-content filter-container">
-          <!-- Quick Range Presets -->
-          <div class="filter-presets" role="group" aria-label="Pilihan rentang cepat">
-            <button type="button" class="btn btn-sm btn-secondary filter-preset-btn active" data-range="all">Semua</button>
-            <button type="button" class="btn btn-sm btn-outline filter-preset-btn" data-range="this-month">Bulan ini</button>
-            <button type="button" class="btn btn-sm btn-outline filter-preset-btn" data-range="last-month">Bulan lalu</button>
-            <button type="button" class="btn btn-sm btn-outline filter-preset-btn" data-range="30-days">30 hari terakhir</button>
+      <section class="card filter-bar-card" id="filter-section" data-tabs="budgets stats transactions" aria-labelledby="filter-heading" hidden>
+        <div class="filter-bar-inner">
+          <div class="filter-bar-info">
+            <h2 class="card-title" id="filter-heading">Filter</h2>
+            <p class="card-description" id="summary-scope">Semua transaksi</p>
           </div>
-
-          <form id="filter-form" class="filter-grid" novalidate>
-            <div class="field">
-              <label class="label" for="filter-from">Dari tanggal</label>
-              <input class="input" id="filter-from" name="from" type="date">
-            </div>
-            <div class="field">
-              <label class="label" for="filter-to">Sampai tanggal</label>
-              <input class="input" id="filter-to" name="to" type="date">
-            </div>
-            <div class="field">
-              <label class="label" for="filter-category">Kategori</label>
-              <select class="input select" id="filter-category" name="category">
-                <option value="">Semua kategori</option>
-              </select>
-            </div>
-            <div class="field filter-actions">
-              <button class="btn btn-outline" id="clear-filters" type="button">Hapus filter</button>
-            </div>
-            <p id="filter-error" class="field-error" role="alert" hidden></p>
-          </form>
+          <button class="btn btn-outline btn-sm filter-open-btn" id="open-filter-btn" type="button">
+            <svg class="icon" aria-hidden="true"><use href="#i-filter"></use></svg>
+            <span>Filter</span>
+            <span class="filter-active-dot" id="filter-active-dot" hidden aria-hidden="true"></span>
+          </button>
         </div>
       </section>
 
@@ -372,7 +375,7 @@
           </div>
           <button class="btn btn-outline btn-sm" id="manage-budget-btn" type="button">
             <svg class="icon" aria-hidden="true"><use href="#i-target"></use></svg>
-            <span>Atur Target</span>
+            <span>Atur</span>
           </button>
         </div>
         <div class="card-content" id="budget-content">
@@ -506,6 +509,53 @@
     </nav>
   </div>
 
+  <!-- Filter dialog -->
+  <dialog id="filter-dialog" class="dialog" aria-labelledby="filter-dialog-title">
+    <div class="dialog-form">
+      <div class="dialog-header">
+        <div>
+          <h2 class="dialog-title" id="filter-dialog-title">Filter Data</h2>
+          <p class="dialog-description">Pilih rentang bulan, tanggal, atau kategori.</p>
+        </div>
+        <button class="btn btn-ghost btn-icon" type="button" data-close-dialog aria-label="Tutup">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+
+      <div class="dialog-body filter-container">
+        <div class="filter-presets" role="group" aria-label="Pilihan rentang cepat">
+          <button type="button" class="btn btn-sm btn-secondary filter-preset-btn active" data-range="all">Semua</button>
+          <button type="button" class="btn btn-sm btn-outline filter-preset-btn" data-range="this-month">Bulan ini</button>
+          <button type="button" class="btn btn-sm btn-outline filter-preset-btn" data-range="last-month">Bulan lalu</button>
+          <button type="button" class="btn btn-sm btn-outline filter-preset-btn" data-range="30-days">30 hari terakhir</button>
+        </div>
+
+        <form id="filter-form" class="filter-modal-grid" novalidate>
+          <div class="field">
+            <label class="label" for="filter-from">Dari tanggal</label>
+            <input class="input" id="filter-from" name="from" type="date">
+          </div>
+          <div class="field">
+            <label class="label" for="filter-to">Sampai tanggal</label>
+            <input class="input" id="filter-to" name="to" type="date">
+          </div>
+          <div class="field filter-modal-cat">
+            <label class="label" for="filter-category">Kategori</label>
+            <select class="input select" id="filter-category" name="category">
+              <option value="">Semua kategori</option>
+            </select>
+          </div>
+          <p id="filter-error" class="field-error" role="alert" hidden></p>
+        </form>
+      </div>
+
+      <div class="dialog-footer">
+        <button class="btn btn-outline" id="clear-filters" type="button">Hapus filter</button>
+        <button class="btn btn-primary" id="apply-filter-btn" type="button">Terapkan</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Add / edit dialog -->
   <dialog id="txn-dialog" class="dialog" aria-labelledby="txn-dialog-title">
     <form id="txn-form" class="dialog-form" novalidate>
@@ -520,7 +570,7 @@
       </div>
 
       <div class="dialog-body form-stack">
-        <div class="field">
+        <div class="field" id="txn-type-field">
           <label class="label" for="txn-type">Jenis</label>
           <select class="input select" id="txn-type" name="type" required>
             <option value="expense">Pengeluaran</option>
@@ -549,9 +599,9 @@
 
         <div class="field">
           <label class="label" for="txn-amount">Jumlah (Rp)</label>
-          <input class="input" id="txn-amount" name="amount" type="number"
-                 inputmode="numeric" min="1" step="1" placeholder="10000" required>
-          <p class="field-description">Gunakan angka bulat tanpa titik atau koma.</p>
+          <input class="input" id="txn-amount" name="amount" type="text"
+                 inputmode="numeric" autocomplete="off" placeholder="10.000" required>
+          <p class="field-description">Masukkan nominal angka (otomatis diformat per ribuan).</p>
         </div>
 
         <div id="txn-form-error" class="alert alert-destructive" role="alert" hidden>
@@ -560,9 +610,15 @@
         </div>
       </div>
 
-      <div class="dialog-footer">
-        <button class="btn btn-outline" type="button" data-close-dialog>Batal</button>
-        <button class="btn btn-primary" id="txn-submit" type="submit">Simpan</button>
+      <div class="dialog-footer txn-dialog-footer">
+        <button class="btn btn-destructive txn-delete-btn" id="txn-delete-btn" type="button" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
+          <span>Hapus</span>
+        </button>
+        <div class="dialog-footer-actions">
+          <button class="btn btn-outline" type="button" data-close-dialog>Batal</button>
+          <button class="btn btn-primary" id="txn-submit" type="submit">Simpan</button>
+        </div>
       </div>
     </form>
   </dialog>

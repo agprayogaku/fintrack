@@ -44,11 +44,15 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 body {
   margin: 0;
   min-height: 100dvh;
+  max-width: 100%;
+  overflow-x: clip;
   font-family: var(--font-sans);
   font-size: 1rem;
   line-height: 1.5;
@@ -246,6 +250,8 @@ button {
 /* ---------- Cards ---------- */
 
 .card {
+  min-width: 0;
+  max-width: 100%;
   background: var(--card);
   color: var(--card-foreground);
   border: 1px solid var(--border);
@@ -628,7 +634,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .app-header {
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 25;
   border-bottom: 1px solid var(--border);
   background: color-mix(in oklab, var(--card) 88%, transparent);
   backdrop-filter: blur(10px);
@@ -648,6 +654,118 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+.profile-menu-trigger[aria-expanded="true"] {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 14%, var(--card));
+}
+
+.profile-toast-menu {
+  position: fixed;
+  top: calc(4.4rem + env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  z-index: 50;
+  width: min(17.5rem, calc(100vw - 2rem));
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--card);
+  box-shadow: var(--shadow-pop);
+  backdrop-filter: blur(20px);
+  transform-origin: top right;
+  animation: profile-toast-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.profile-toast-menu.is-leaving {
+  animation: profile-toast-out 150ms ease-in forwards;
+}
+
+@keyframes profile-toast-in {
+  from { opacity: 0; transform: translateY(-0.5rem) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes profile-toast-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(-0.35rem) scale(0.96); }
+}
+
+.profile-toast-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.25rem 0.35rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.profile-toast-avatar {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9999px;
+  background: var(--hero-gradient);
+  color: #ffffff;
+  flex: none;
+}
+
+.profile-toast-user {
+  min-width: 0;
+}
+
+.profile-toast-name {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-toast-status {
+  font-size: 0.75rem;
+  color: var(--income);
+  font-weight: 550;
+}
+
+.profile-toast-actions {
+  display: grid;
+  gap: 0.25rem;
+  padding-top: 0.5rem;
+}
+
+.profile-toast-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.6rem 0.7rem;
+  border: none;
+  border-radius: 0.85rem;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+
+.profile-toast-item:hover {
+  background: var(--accent);
+}
+
+.profile-toast-item:active {
+  transform: scale(0.98);
+}
+
+.profile-toast-item-danger {
+  color: var(--destructive);
+}
+
+.profile-toast-item-danger:hover {
+  background: color-mix(in oklab, var(--destructive) 12%, transparent);
 }
 
 .sync-badge {
@@ -673,7 +791,9 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 .app-main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
+  width: 100%;
   padding-top: 1rem;
   padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
 }
@@ -1010,7 +1130,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   background: transparent;
   color: var(--muted-foreground);
   font-size: 0.6875rem;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition: color 160ms ease, background-color 160ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -1018,7 +1138,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .bottom-nav-btn .icon {
   width: 1.2rem;
   height: 1.2rem;
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), stroke-width 160ms ease;
 }
 
 .bottom-nav-btn:hover {
@@ -1032,20 +1152,12 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 .bottom-nav-btn.active {
   color: var(--primary);
+  font-weight: 700;
 }
 
 .bottom-nav-btn.active .icon {
+  stroke-width: 2.5;
   transform: translateY(-1px) scale(1.08);
-}
-
-.bottom-nav-btn.active::after {
-  content: "";
-  position: absolute;
-  top: 0.15rem;
-  width: 1.25rem;
-  height: 3px;
-  border-radius: 999px;
-  background: var(--primary);
 }
 
 .summary-grid {
@@ -1054,6 +1166,47 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 /* ---------- Filters ---------- */
+
+.filter-bar-card {
+  padding: 0.85rem 1.1rem;
+}
+
+.filter-bar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.filter-bar-info {
+  min-width: 0;
+}
+
+.filter-bar-info .card-title {
+  font-size: 0.9375rem;
+}
+
+.filter-bar-info .card-description {
+  font-size: 0.8125rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-open-btn {
+  position: relative;
+  border-radius: 9999px;
+  padding: 0 1rem;
+  flex: none;
+}
+
+.filter-active-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 9999px;
+  background: var(--primary);
+  box-shadow: 0 0 8px var(--primary);
+}
 
 .filter-container {
   display: flex;
@@ -1085,18 +1238,20 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   background: var(--primary-hover);
 }
 
-.filter-grid {
+.filter-modal-grid {
   display: grid;
   gap: 1rem;
   grid-template-columns: minmax(0, 1fr);
 }
 
-.filter-actions {
-  align-self: end;
-}
+@media (min-width: 480px) {
+  .filter-modal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 
-.filter-actions .btn {
-  width: 100%;
+  .filter-modal-cat {
+    grid-column: 1 / -1;
+  }
 }
 
 #filter-error {
@@ -1599,13 +1754,17 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .txn-list {
   list-style: none;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
+  width: 100%;
 }
 
 .txn-item {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  min-width: 0;
+  max-width: 100%;
   padding: 0.8rem 0.9rem;
   border: 1px solid var(--border);
   border-radius: 1.05rem;
@@ -1666,6 +1825,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .txn-side {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 0.25rem;
 }
 
@@ -1784,12 +1944,27 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 .dialog-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.5rem;
   padding: 1rem 1.25rem max(1rem, env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
   background: color-mix(in oklab, var(--secondary) 45%, var(--card));
   border-radius: 0 0 calc(var(--radius) + 4px) calc(var(--radius) + 4px);
+}
+
+.txn-dialog-footer {
+  align-items: center;
+}
+
+.txn-delete-btn {
+  margin-right: auto;
+}
+
+.dialog-footer-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: auto;
 }
 
 .delete-target {
@@ -1963,7 +2138,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   }
 }
 
-@media (max-width: 419px) {
+@media (max-width: 479px) {
   .txn-item {
     flex-wrap: wrap;
   }
@@ -1971,6 +2146,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   .txn-side {
     width: 100%;
     justify-content: flex-end;
+    padding-left: 3.15rem;
   }
 
   .txn-amount {
@@ -2045,11 +2221,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 [data-theme="dark"] .bottom-nav-btn.active {
   color: #ffffff;
-}
-
-[data-theme="dark"] .bottom-nav-btn.active::after {
-  background: #6878ff;
-  box-shadow: 0 0 12px rgb(104 120 255 / 0.8);
 }
 
 [data-theme="dark"] .dialog {
