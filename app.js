@@ -945,17 +945,17 @@ function calculateBudgetStatus(transactions, budgets, referenceOrOptions) {
     const percent = budget > 0 ? Math.round((spent / budget) * 100) : (spent > 0 ? 100 : 0);
 
     let status = 'unfulfilled';
-    let statusText = '0%';
+    let statusText = percent + '%';
 
     if (budget === 0) {
       status = 'flexible';
       statusText = 'Fleksibel';
     } else if (spent >= budget) {
       status = 'fulfilled';
-      statusText = spent === budget ? 'Lunas / Terpenuhi' : 'Lunas (+' + formatRupiah(spent - budget) + ')';
+      statusText = percent + '%';
     } else if (spent > 0) {
       status = 'partial';
-      statusText = 'Sebagian (' + percent + '%)';
+      statusText = percent + '%';
     } else {
       status = 'unfulfilled';
       statusText = '0%';
@@ -1121,9 +1121,6 @@ function renderBudgets() {
       details.append(
         createElement('span', null, `${formatRupiah(item.spent)} dari ${formatRupiah(item.budget)}`)
       );
-      if (item.remaining <= 0) {
-        details.append(createElement('span', null, 'Terpenuhi 100%'));
-      }
     } else {
       details.append(
         createElement('span', null, item.spent > 0 ? `Terpakai: ${formatRupiah(item.spent)}` : 'Belum ada pengeluaran'),
@@ -2683,6 +2680,7 @@ function runSelfTests() {
   check('anggaran terpakai dihitung', budgetStatus.totalSpent === 1020000);
   check('makanan berstatus sebagian (90%)', budgetStatus.items.find((i) => i.category === 'Makanan').status === 'partial');
   check('transportasi berstatus terpenuhi / lunas (120%)', budgetStatus.items.find((i) => i.category === 'Transportasi').status === 'fulfilled');
+  check('statusText anggaran hanya tampilkan persentase', budgetStatus.items.find((i) => i.category === 'Makanan').statusText === '90%' && budgetStatus.items.find((i) => i.category === 'Transportasi').statusText === '120%');
 
   // Username validation check
   check('validasi username normal', /^[a-z0-9._-]{3,64}$/.test('budi_santoso'));
